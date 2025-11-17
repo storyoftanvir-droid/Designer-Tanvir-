@@ -2,7 +2,6 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <!-- জুম ডিজেবল করার জন্য viewport মেটা ট্যাগ পরিবর্তন করা হয়েছে -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>ইউজার ফিড</title>
 
@@ -12,71 +11,260 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
 
     <style>
-        /* CSS পরিবর্তন: ব্যাকগ্রাউন্ড সাদা করা হয়েছে */
-        body { 
-            font-family: Arial, sans-serif; 
-            margin: 0; 
-            padding: 0; 
-            background-color: #f0f0f0; /* হালকা ধূসর/সাদা */
-            overflow: hidden; 
-        }
+        /* বেসিক স্টাইল */
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f0f0f0; overflow: hidden; }
         .full-screen { width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; }
-        .panel { padding: 20px; border-radius: 8px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 400px; width: 90%; }
-        h2 { text-align: center; color: #333; }
-        input, button { width: 100%; padding: 12px; margin-bottom: 15px; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; }
-        .auth-button { background-color: #007bff; color: white; border: none; cursor: pointer; transition: background-color 0.3s; }
+        
+        /* লগইন/সাইনআপ UI আপডেট */
+        .panel { padding: 30px; border-radius: 12px; background-color: white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); max-width: 400px; width: 90%; }
+        h2 { text-align: center; color: #333; margin-bottom: 25px; }
+        input, button { width: 100%; padding: 12px; margin-bottom: 15px; box-sizing: border-box; border-radius: 8px; border: 1px solid #ddd; font-size: 16px; }
+        .auth-button { background-color: #007bff; color: white; border: none; cursor: pointer; transition: background-color 0.3s; font-weight: bold; }
+        .auth-button:hover { background-color: #0056b3; }
+        .google-button { background-color: #4285F4; color: white; border: none; cursor: pointer; transition: background-color 0.3s; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+        .google-button:hover { background-color: #3367D6; }
+        .google-icon { width: 20px; height: 20px; margin-right: 10px; }
+        .divider { text-align: center; margin: 20px 0; position: relative; }
+        .divider::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background-color: #ddd; }
+        .divider span { background-color: white; padding: 0 15px; position: relative; color: #777; }
         .message { padding: 10px; border-radius: 5px; text-align: center; margin-top: 10px; }
         .error { background-color: #f8d7da; color: #721c24; }
         .success { background-color: #d4edda; color: #155724; }
-        .link-text { text-align: center; margin-top: 10px; cursor: pointer; color: #007bff; }
+        .link-text { text-align: center; margin-top: 20px; cursor: pointer; color: #007bff; }
         
-        /* ফিড স্ক্রলিং স্টাইল */
+        /* ফিড স্ট্রাকচার ও ফিক্সড এরিয়া */
         #feed-container { 
             width: 100vw; 
             height: 100vh; 
-            overflow-y: scroll; 
-            scroll-snap-type: y mandatory; 
-            overscroll-behavior-y: contain; 
-            background-color: #f0f0f0; /* হালকা ব্যাকগ্রাউন্ড */
+            background-color: #f0f0f0; 
             display: none; 
-        }
-        .feed-item { 
-            width: 100%; 
-            height: 100vh; 
-            display: flex; 
-            justify-content: center; 
-            align-items: center; 
-            scroll-snap-align: start; 
-            position: relative; 
-            background-color: #f0f0f0; /* ফিড আইটেম ব্যাকগ্রাউন্ড */
-        }
-        .feed-item img { 
-            max-width: 100%; 
-            max-height: 100%; 
-            object-fit: contain; /* ইমেজ বিকৃতি ছাড়া ফিট হবে */
-            display: block; 
+            position: relative;
         }
         
-        /* ত্রুটি/লোডিং বার্তার জন্য ফিক্সড কন্টেইনার */
-        .feedback-overlay {
+        /* ফিক্সড কন্টেন্ট টপ */
+        #fixed-top-area {
             position: fixed;
             top: 0;
             width: 100%;
-            padding: 10px 0;
-            background-color: rgba(255, 0, 0, 0.9);
-            color: white;
-            text-align: center;
-            font-size: 16px;
-            z-index: 50; 
+            z-index: 50;
+            background-color: #f0f0f0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         }
         
-        /* ভাসমান অর্ডার বাটন স্টাইল */
+        /* নোটিশ স্টাইল - মোডাল স্টাইলে পরিবর্তন */
+        #user-notice-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 200;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        #user-notice-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 80%;
+            max-height: 80%;
+            overflow: auto;
+            position: relative;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        #user-notice-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #333;
+            width: auto;
+            padding: 0;
+            margin: 0;
+        }
+        #user-notice-text {
+            padding-right: 30px;
+            line-height: 1.5;
+        }
+
+        /* স্লাইডার সেকশন স্টাইল */
+        #slider-section {
+            width: 100%;
+            height: 120px; 
+            overflow: hidden; 
+            position: relative;
+        }
+        .slider-wrapper {
+            display: flex;
+            height: 100%;
+            transition: transform 0.5s ease-in-out;
+        }
+        .slider-image-item {
+            flex: 0 0 100%; 
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+        .slider-image-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; 
+        }
+
+        /* স্ক্রলেবল ফিড এরিয়া */
+        #scrollable-feed {
+            width: 100vw;
+            height: 100vh;
+            overflow-y: scroll; 
+            overscroll-behavior-y: contain;
+            padding-top: var(--fixed-area-height, 0px); 
+            box-sizing: border-box;
+        }
+        
+        /* ইমেজ ব্যবধান ফিক্স */
+        .feed-item { 
+            width: 100%; 
+            height: auto; 
+            min-height: 200px; 
+            margin: 0;
+            padding: 5px 0; 
+            background-color: white; 
+            border-bottom: 1px solid #eee; 
+            display: block; 
+        }
+        .feed-item img { 
+            width: 100%; 
+            height: auto; 
+            object-fit: contain; 
+            display: block; 
+        }
+        
+        /* লাইক ও কমেন্ট বাটন স্টাইল */
+        .feed-interaction {
+            display: flex;
+            padding: 10px;
+            border-top: 1px solid #eee;
+        }
+        .interaction-button {
+            display: flex;
+            align-items: center;
+            padding: 8px 15px;
+            margin-right: 15px;
+            background-color: #f0f0f0;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+        .interaction-button:hover {
+            background-color: #e0e0e0;
+        }
+        .interaction-button.liked {
+            background-color: #ff4458;
+            color: white;
+        }
+        .interaction-button span {
+            margin-left: 5px;
+        }
+        
+        /* কমেন্ট সেকশন স্টাইল */
+        .comments-section {
+            display: none;
+            padding: 10px;
+            border-top: 1px solid #eee;
+            background-color: #f9f9f9;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .comments-section.show {
+            display: block;
+        }
+        .comment-item {
+            display: flex;
+            margin-bottom: 10px;
+        }
+        .comment-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background-color: #ddd;
+            margin-right: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: #555;
+        }
+        .comment-content {
+            flex: 1;
+        }
+        .comment-user {
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+        .comment-text {
+            font-size: 14px;
+        }
+        .comment-time {
+            font-size: 12px;
+            color: #777;
+            margin-top: 3px;
+        }
+        .comment-input-container {
+            display: flex;
+            margin-top: 10px;
+            position: sticky;
+            bottom: 0;
+            background-color: #f9f9f9;
+            padding: 10px 0;
+        }
+        .comment-input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            margin-right: 10px;
+        }
+        .comment-submit {
+            padding: 8px 15px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+
+        /* লগআউট বাটন ফিক্স (ডান-নিচের কর্নার) */
+        #logout-button-feed { 
+            position: fixed; 
+            bottom: 10px; 
+            right: 10px; 
+            background-color: #dc3545; 
+            color: white; 
+            border: none; 
+            padding: 8px 12px; 
+            border-radius: 5px; 
+            font-size: 14px;
+            cursor: pointer; 
+            z-index: 60; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        /* অর্ডার বাটন ফিক্স: ফ্লোটিং বাটন হিসেবেই থাকবে */
         #order-now-button {
             position: fixed;
             bottom: 20px;
             left: 50%;
             transform: translateX(-50%);
-            background-color: #008000; /* সবুজ হোয়াটসঅ্যাপ কালার */
+            background-color: #008000; 
             color: white;
             border: none;
             padding: 15px 30px;
@@ -85,26 +273,48 @@
             font-weight: bold;
             cursor: pointer;
             box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-            z-index: 70; /* সবার উপরে থাকবে */
+            z-index: 70;
         }
-
-        #logout-button-feed { 
-            position: fixed; 
-            top: 10px; 
-            right: 10px; 
-            background-color: rgba(220, 53, 69, 0.8); 
-            color: white; 
-            border: none; 
-            padding: 8px 15px; 
-            border-radius: 5px; 
-            cursor: pointer; 
-            z-index: 60; 
+        
+        /* অর্ডার বাটন পপআপ */
+        #order-options-modal {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: white;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            z-index: 100;
+            padding: 20px;
+            border-top-left-radius: 15px;
+            border-top-right-radius: 15px;
+            transform: translateY(100%);
+            transition: transform 0.3s ease-out;
         }
+        #order-options-modal.show {
+            transform: translateY(0);
+        }
+        .order-option-button {
+            display: block;
+            background-color: #007bff;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            text-decoration: none;
+            margin-bottom: 10px;
+            transition: background-color 0.2s;
+        }
+        .whatsapp-button { background-color: #25D366; }
+        .telegram-button { background-color: #0088cc; }
+        .close-modal { background-color: #6c757d; }
     </style>
 </head>
 <body>
-
-    <!-- === লগইন/সাইনআপ প্যানেল (অপরিবর্তিত) === -->
+    
+    <!-- === লগইন/সাইনআপ প্যানেল === -->
     <div id="auth-full-screen" class="full-screen">
         <div id="auth-panel" class="panel">
             <h2 id="form-title">সাইনআপ</h2>
@@ -114,6 +324,20 @@
             <input type="text" id="user-phone" placeholder="ফোন নম্বর" required>
             
             <button id="main-auth-button" class="auth-button" onclick="userSignup()">সাইনআপ করুন</button>
+            
+            <div class="divider">
+                <span>অথবা</span>
+            </div>
+            
+            <button class="google-button" onclick="signInWithGoogle()">
+                <svg class="google-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                Google দিয়ে সাইনইন করুন
+            </button>
             
             <div id="user-auth-message" class="message"></div>
             
@@ -125,16 +349,45 @@
 
     <!-- === ইউজার প্যানেল (ইমেজ ফিড) === -->
     <div id="feed-container">
-        <!-- ফিড লজিক ইমেজ এখানে লোড হবে -->
+        <!-- ফিক্সড টপ এরিয়া: স্লাইডার -->
+        <div id="fixed-top-area">
+            <div id="slider-section">
+                <div class="slider-wrapper">
+                    <!-- স্লাইডার ইমেজ এখানে যুক্ত হবে -->
+                </div>
+            </div>
+        </div>
+
+        <!-- স্ক্রলেবল ফিড এরিয়া -->
+        <div id="scrollable-feed">
+            <!-- ইমেজ ফিড কন্টেন্ট এখানে যাবে -->
+        </div>
     </div>
 
     <!-- === ভাসমান অর্ডার বাটন === -->
-    <button id="order-now-button" style="display: none;" onclick="redirectToWhatsApp()">Order Now</button>
+    <button id="order-now-button" style="display: none;" onclick="showOrderOptions()">Order Now</button>
+
+    <!-- === লগআউট বাটন === -->
+    <button id="logout-button-feed" style="display: none;" onclick="userLogout()">লগআউট</button>
+
+    <!-- === অর্ডার অপশনস পপআপ === -->
+    <div id="order-options-modal">
+        <a href="#" id="whatsapp-link" class="order-option-button whatsapp-button" target="_blank">WhatsApp (01974643831)</a>
+        <a href="https://t.me/tanvir11ahmed" class="order-option-button telegram-button" target="_blank">Telegram (@tanvir11ahmed)</a>
+        <button onclick="hideOrderOptions()" class="order-option-button close-modal">বাতিল করুন</button>
+    </div>
+
+    <!-- === নোটিশ মোডাল === -->
+    <div id="user-notice-modal">
+        <div id="user-notice-content">
+            <button id="user-notice-close" onclick="closeNoticeModal()">×</button>
+            <div id="user-notice-text"></div>
+        </div>
+    </div>
 
 
     <script>
         // ********** ১. Firebase কনফিগারেশন **********
-        // (কোড অপরিবর্তিত)
         const firebaseConfig = {
             apiKey: "AIzaSyBFRi5svr80JuG3lSCmNrb3TEygPexspBQ",
             authDomain: "designer-tanvir.firebaseapp.com",
@@ -145,27 +398,46 @@
             appId: "1:774675747070:web:fed56561120f66c39e15af"
         };
 
-        // Firebase ইনিশিয়ালাইজ করুন
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         const db = firebase.firestore();
         const usersCollection = db.collection("users");
         const imagesCollection = db.collection("images");
+        const noticeDoc = db.collection("settings").doc("userNotice");
+        const slidersCollection = db.collection("sliders");
+        const likesCollection = db.collection("likes");
+        const commentsCollection = db.collection("comments");
+
+        // Google Provider সেটআপ
+        const googleProvider = new firebase.auth.GoogleAuthProvider();
 
         // UI এলিমেন্টস
         let isLoginMode = false;
         const authFullScreen = document.getElementById('auth-full-screen');
         const feedContainer = document.getElementById('feed-container');
-        const authMessage = document.getElementById('user-auth-message');
+        const orderButton = document.getElementById('order-now-button');
+        const logoutButton = document.getElementById('logout-button-feed'); 
+        const userNoticeModal = document.getElementById('user-notice-modal');
+        const userNoticeText = document.getElementById('user-notice-text');
+        const sliderSection = document.getElementById('slider-section');
+        const scrollableFeed = document.getElementById('scrollable-feed');
+        const fixedTopArea = document.getElementById('fixed-top-area');
+        const orderModal = document.getElementById('order-options-modal');
         const formTitle = document.getElementById('form-title');
         const nameInput = document.getElementById('user-name');
         const phoneInput = document.getElementById('user-phone');
         const mainAuthButton = document.getElementById('main-auth-button');
         const toggleLinkText = document.getElementById('toggle-link-text');
-        const orderButton = document.getElementById('order-now-button'); // নতুন বাটন
+        const authMessage = document.getElementById('user-auth-message');
 
-        // ********** ২. অথেন্টিকেশন লজিক (অপরিবর্তিত) **********
-        // (userLogin, userSignup, userLogout, toggleAuthMode ফাংশনগুলো আগের মতোই আছে)
+        // বর্তমান ইউজার ডেটা সংরক্ষণের জন্য
+        let currentUserData = null;
+
+        let sliderImages = [];
+        let currentSlide = 0;
+        let sliderInterval;
+
+        // ********** ২. অথেন্টিকেশন লজিক (সম্পূর্ণ) **********
         
         function toggleAuthMode() {
             isLoginMode = !isLoginMode;
@@ -188,8 +460,34 @@
             }
         }
 
+        // Google Sign-in ফাংশন
+        function signInWithGoogle() {
+            auth.signInWithPopup(googleProvider)
+                .then((result) => {
+                    // Google সাইনইন সফল
+                    const user = result.user;
+                    
+                    // ইউজার ডেটা Firestore এ সেভ করুন
+                    return usersCollection.doc(user.uid).set({
+                        name: user.displayName,
+                        email: user.email,
+                        phone: user.phoneNumber || '',
+                        photoURL: user.photoURL || '',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                })
+                .then(() => {
+                    authMessage.className = 'message success';
+                    authMessage.innerText = '✅ Google দিয়ে সাইনইন সফল!';
+                })
+                .catch((error) => {
+                    authMessage.className = 'message error';
+                    authMessage.innerText = '❌ Google সাইনইন ব্যর্থ: ' + error.message;
+                });
+        }
+
         function userSignup() {
-             const name = nameInput.value.trim();
+            const name = nameInput.value.trim();
             const email = document.getElementById('user-email').value.trim();
             const password = document.getElementById('user-password').value.trim();
             const phone = phoneInput.value.trim();
@@ -234,11 +532,11 @@
             auth.signInWithEmailAndPassword(email, password)
                 .then(() => {
                     authMessage.className = 'message success';
-                    authMessage.innerText = '✅ লগইন সফল!';
+                    authMessage.innerText = '✅ লগইন সফল😀!';
                 })
                 .catch((error) => {
                     authMessage.className = 'message error';
-                    authMessage.innerText = '❌ লগইন ব্যর্থ: ' + error.message;
+                    authMessage.innerText = '❌ইমেইল কিংবা পাসওয়ার্ড এ ভুল আছে দয়া করে সঠিক ইমেইল এবং পাসওয়ার্ড দিয়ে লগইন করুন কিংবা আগে সাইনআপ করুন: ' + error.message;
                 });
         }
 
@@ -252,66 +550,353 @@
         
         auth.onAuthStateChanged((user) => {
             if (user) {
-                // লগইন করা থাকলে: ফিড ও অর্ডার বাটন দেখান
-                authFullScreen.style.display = 'none';
-                feedContainer.style.display = 'block';
-                orderButton.style.display = 'block'; // বাটন দেখান
-                setupUserFeedListener();
+                // ব্যান চেক লজিক
+                usersCollection.doc(user.uid).get().then(doc => {
+                    if (doc.exists && doc.data().isBanned) {
+                        auth.signOut(); 
+                        alert("আপনার অ্যাকাউন্টটি অ্যাডমিন দ্বারা ব্যান করা হয়েছে। আপনি অ্যাক্সেস করতে পারবেন না।");
+                        return;
+                    }
+                    
+                    // বর্তমান ইউজার ডেটা সংরক্ষণ
+                    currentUserData = doc.data();
+                    currentUserData.uid = user.uid;
+                    
+                    authFullScreen.style.display = 'none';
+                    feedContainer.style.display = 'block';
+                    orderButton.style.display = 'block'; 
+                    logoutButton.style.display = 'block'; 
+                    
+                    loadUserNotice();
+                    loadSliderImages();
+                    setupUserFeedListener();
+                    
+                    setTimeout(() => {
+                        const fixedHeight = fixedTopArea.offsetHeight;
+                        scrollableFeed.style.paddingTop = `${fixedHeight}px`;
+                    }, 500); 
+
+                }).catch(error => {
+                    console.error("Error checking ban status:", error);
+                    auth.signOut(); 
+                });
+
             } else {
-                // লগইন না করা থাকলে: অথেন্টিকেশন প্যানেল দেখান
                 feedContainer.style.display = 'none';
-                orderButton.style.display = 'none'; // বাটন লুকান
+                orderButton.style.display = 'none'; 
+                logoutButton.style.display = 'none'; 
+                orderModal.classList.remove('show'); 
+                userNoticeModal.style.display = 'none';
                 authFullScreen.style.display = 'flex';
                 isLoginMode = true;
                 toggleAuthMode();
+                if (sliderInterval) clearInterval(sliderInterval); 
             }
         });
 
-        // ********** ৩. ইমেজ ফিড লজিক (অপরিবর্তিত) **********
 
-        function setupUserFeedListener() {
-            feedContainer.innerHTML = `<div class="feedback-overlay">Loading images...</div><button id="logout-button-feed" onclick="userLogout()">লগআউট</button>`;
+        // ********** ৩. অর্ডার বাটন পপআপ লজিক **********
+        
+        function showOrderOptions() {
+            const phoneNumber = '8801974643831';
+            const whatsappMessage = 'হ্যালো! আমি আপনার অ্যাপ থেকে কিছু অর্ডার করতে চাই।';
+            document.getElementById('whatsapp-link').href = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(whatsappMessage)}`;
             
-            imagesCollection.orderBy("timestamp", "desc")
-                .onSnapshot((snapshot) => {
-                    let newFeedContent = ''; 
+            orderModal.classList.add('show');
+        }
 
+        function hideOrderOptions() {
+            orderModal.classList.remove('show');
+        }
+
+        // ********** ৪. নোটিশ, স্লাইডার এবং ফিড লজিক **********
+
+        function loadUserNotice() {
+            noticeDoc.onSnapshot(doc => {
+                if (doc.exists && doc.data().text && doc.data().text.trim()) {
+                    userNoticeText.innerHTML = doc.data().text;
+                    userNoticeModal.style.display = 'flex';
+                } else {
+                    userNoticeModal.style.display = 'none';
+                }
+            });
+        }
+
+        function closeNoticeModal() {
+            userNoticeModal.style.display = 'none';
+        }
+
+        function loadSliderImages() {
+            if (sliderInterval) clearInterval(sliderInterval); 
+            sliderSection.querySelector('.slider-wrapper').innerHTML = '<div style="color: #666; padding: 10px; text-align: center;">Loading Sliders...</div>';
+            sliderImages = [];
+
+            slidersCollection.orderBy("timestamp", "desc").onSnapshot(snapshot => {
+                sliderImages = [];
+                snapshot.forEach(doc => { sliderImages.push(doc.data()); });
+                
+                renderSlider();
+                
+                if (sliderImages.length > 1) {
+                    sliderInterval = setInterval(nextSlide, 3000); 
+                }
+            });
+        }
+
+        function renderSlider() {
+            const wrapper = sliderSection.querySelector('.slider-wrapper');
+            wrapper.innerHTML = '';
+            
+            if (sliderImages.length === 0) {
+                wrapper.innerHTML = '<div style="color: #666; padding: 10px; text-align: center; height: 100%;">কোনো স্লাইডার ইমেজ নেই।</div>';
+                wrapper.style.transform = 'translateX(0)';
+                return;
+            }
+            
+            sliderImages.forEach(item => {
+                const sliderItem = document.createElement('a');
+                sliderItem.className = 'slider-image-item';
+                sliderItem.href = item.activityLink || '#';
+                sliderItem.target = '_blank';
+
+                sliderItem.innerHTML = `<img src="${item.imageUrl}" alt="Slider Image" onerror="this.onerror=null; this.src='https://via.placeholder.com/160x90.png?text=Slider+Error'">`;
+                
+                wrapper.appendChild(sliderItem);
+            });
+            
+            updateSliderPosition();
+        }
+        
+        function updateSliderPosition() {
+            const wrapper = sliderSection.querySelector('.slider-wrapper');
+            const slideWidth = sliderSection.offsetWidth;
+            const offset = currentSlide * slideWidth;
+            wrapper.style.transform = `translateX(-${offset}px)`;
+        }
+        
+        function nextSlide() {
+            currentSlide = (currentSlide + 1) % sliderImages.length;
+            updateSliderPosition();
+        }
+
+        // লাইক ফাংশন
+        function toggleLike(imageId) {
+            if (!currentUserData) return;
+            
+            const likeRef = likesCollection.doc(`${imageId}_${currentUserData.uid}`);
+            
+            likeRef.get().then(doc => {
+                if (doc.exists) {
+                    // ইতিমধ্যে লাইক করা হয়েছে, তাই লাইক সরান
+                    likeRef.delete().then(() => {
+                        updateLikeButton(imageId, false);
+                        updateLikeCount(imageId);
+                    });
+                } else {
+                    // লাইক করুন
+                    likeRef.set({
+                        imageId: imageId,
+                        userId: currentUserData.uid,
+                        userName: currentUserData.name,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    }).then(() => {
+                        updateLikeButton(imageId, true);
+                        updateLikeCount(imageId);
+                    });
+                }
+            });
+        }
+
+        // লাইক বাটন আপডেট করুন
+        function updateLikeButton(imageId, isLiked) {
+            const likeButton = document.getElementById(`like-button-${imageId}`);
+            if (likeButton) {
+                if (isLiked) {
+                    likeButton.classList.add('liked');
+                } else {
+                    likeButton.classList.remove('liked');
+                }
+            }
+        }
+
+        // লাইক গণনা আপডেট করুন
+        function updateLikeCount(imageId) {
+            const likeCountSpan = document.getElementById(`like-count-${imageId}`);
+            if (likeCountSpan) {
+                likesCollection.where('imageId', '==', imageId).get().then(snapshot => {
+                    likeCountSpan.textContent = snapshot.size;
+                });
+            }
+        }
+
+        // কমেন্ট সেকশন টগল করুন
+        function toggleComments(imageId) {
+            const commentsSection = document.getElementById(`comments-section-${imageId}`);
+            if (commentsSection) {
+                commentsSection.classList.toggle('show');
+                if (commentsSection.classList.contains('show')) {
+                    loadComments(imageId);
+                    // কমেন্ট ইনপুটে ফোকাস করুন
+                    setTimeout(() => {
+                        const commentInput = document.getElementById(`comment-input-${imageId}`);
+                        if (commentInput) {
+                            commentInput.focus();
+                        }
+                    }, 300);
+                }
+            }
+        }
+
+        // কমেন্ট লোড করুন
+        function loadComments(imageId) {
+            const commentsContainer = document.getElementById(`comments-container-${imageId}`);
+            if (!commentsContainer) return;
+            
+            commentsCollection.where('imageId', '==', imageId)
+                .orderBy('timestamp', 'desc')
+                .onSnapshot(snapshot => {
+                    let commentsHTML = '';
+                    
                     if (snapshot.empty) {
-                        newFeedContent += '<div class="feedback-overlay" style="background-color: #007bff;">কোনো ইমেজ নেই।</div>';
+                        commentsHTML = '<div style="text-align: center; padding: 10px; color: #777;">কোনো কমেন্ট নেই। প্রথম কমেন্ট করুন!</div>';
                     } else {
-                        newFeedContent += `<button id="logout-button-feed" onclick="userLogout()">লগআউট</button>`;
-                        
-                        snapshot.forEach((doc) => {
-                            const item = doc.data();
-                            newFeedContent += createFeedItemHTML(item.imageUrl);
+                        snapshot.forEach(doc => {
+                            const comment = doc.data();
+                            const initial = comment.userName ? comment.userName.charAt(0).toUpperCase() : 'U';
+                            const timeAgo = getTimeAgo(comment.timestamp.toDate());
+                            
+                            commentsHTML += `
+                                <div class="comment-item">
+                                    <div class="comment-avatar">${initial}</div>
+                                    <div class="comment-content">
+                                        <div class="comment-user">${comment.userName}</div>
+                                        <div class="comment-text">${comment.text}</div>
+                                        <div class="comment-time">${timeAgo}</div>
+                                    </div>
+                                </div>
+                            `;
                         });
                     }
-                    feedContainer.innerHTML = newFeedContent;
-
-                }, (error) => {
-                    console.error("Error fetching documents: ", error);
-                    feedContainer.innerHTML = `<div class="feedback-overlay">❌ ডাটা লোড করতে সমস্যা হয়েছে। (রুলস/নেটওয়ার্ক চেক করুন)</div><button id="logout-button-feed" onclick="userLogout()">লগআউট</button>`;
+                    
+                    commentsContainer.innerHTML = commentsHTML;
                 });
         }
 
-        function createFeedItemHTML(imageUrl) {
+        // কমেন্ট সাবমিট করুন
+        function submitComment(imageId) {
+            if (!currentUserData) return;
+            
+            const commentInput = document.getElementById(`comment-input-${imageId}`);
+            const commentText = commentInput.value.trim();
+            
+            if (!commentText) return;
+            
+            commentsCollection.add({
+                imageId: imageId,
+                userId: currentUserData.uid,
+                userName: currentUserData.name,
+                text: commentText,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+                commentInput.value = '';
+                updateCommentCount(imageId);
+            });
+        }
+
+        // কমেন্ট গণনা আপডেট করুন
+        function updateCommentCount(imageId) {
+            const commentCountSpan = document.getElementById(`comment-count-${imageId}`);
+            if (commentCountSpan) {
+                commentsCollection.where('imageId', '==', imageId).get().then(snapshot => {
+                    commentCountSpan.textContent = snapshot.size;
+                });
+            }
+        }
+
+        // সময় গণনা ফাংশন
+        function getTimeAgo(date) {
+            const seconds = Math.floor((new Date() - date) / 1000);
+            
+            let interval = Math.floor(seconds / 31536000);
+            if (interval > 1) return interval + " বছর আগে";
+            
+            interval = Math.floor(seconds / 2592000);
+            if (interval > 1) return interval + " মাস আগে";
+            
+            interval = Math.floor(seconds / 86400);
+            if (interval > 1) return interval + " দিন আগে";
+            
+            interval = Math.floor(seconds / 3600);
+            if (interval > 1) return interval + " ঘন্টা আগে";
+            
+            interval = Math.floor(seconds / 60);
+            if (interval > 1) return interval + " মিনিট আগে";
+            
+            return "এই মুহূর্তে";
+        }
+
+        function setupUserFeedListener() {
+            scrollableFeed.innerHTML = '<div style="color: black; text-align: center; padding: 20px;">Loading images...</div>';
+            
+            imagesCollection.orderBy("timestamp", "desc")
+                .onSnapshot((snapshot) => {
+                    let feedItemsHTML = ''; 
+
+                    if (snapshot.empty) {
+                        feedItemsHTML += '<div style="color: black; text-align: center; padding: 20px;">কোনো ইমেজ নেই।</div>';
+                    } else {
+                        snapshot.forEach((doc) => {
+                            const item = doc.data();
+                            feedItemsHTML += createFeedItemHTML(doc.id, item.imageUrl);
+                        });
+                    }
+                    
+                    scrollableFeed.innerHTML = feedItemsHTML;
+                    
+                    // প্রতিটি ইমেজের জন্য লাইক এবং কমেন্ট গণনা লোড করুন
+                    snapshot.forEach((doc) => {
+                        updateLikeCount(doc.id);
+                        updateCommentCount(doc.id);
+                        
+                        // বর্তমান ইউজার কি এই ইমেজটি লাইক করেছে তা চেক করুন
+                        if (currentUserData) {
+                            likesCollection.doc(`${doc.id}_${currentUserData.uid}`).get().then(likeDoc => {
+                                updateLikeButton(doc.id, likeDoc.exists);
+                            });
+                        }
+                    });
+
+                }, (error) => {
+                    console.error("Error fetching documents: ", error);
+                    scrollableFeed.innerHTML = '<div style="color: red; text-align: center; padding: 20px;">❌ ডাটা লোড করতে সমস্যা হয়েছে। (রুলস/নেটওয়ার্ক চেক করুন)</div>';
+                });
+        }
+
+        function createFeedItemHTML(imageId, imageUrl) {
             return `
                 <div class="feed-item">
-                    <img src="${imageUrl}" alt="User Feed Image" onerror="this.onerror=null; this.src='https://via.placeholder.com/500x800.png?text=Image+Load+Error'">
+                    <img src="${imageUrl}" alt="User Feed Image" onerror="this.onerror=null; this.src='https://via.placeholder.com/1080x1350.png?text=Image+Load+Error'">
+                    <div class="feed-interaction">
+                        <button id="like-button-${imageId}" class="interaction-button" onclick="toggleLike('${imageId}')">
+                            ❤️ <span id="like-count-${imageId}">0</span>
+                        </button>
+                        <button class="interaction-button" onclick="toggleComments('${imageId}')">
+                            💬 <span id="comment-count-${imageId}">0</span>
+                        </button>
+                    </div>
+                    <div id="comments-section-${imageId}" class="comments-section">
+                        <div id="comments-container-${imageId}">
+                            <!-- কমেন্ট এখানে লোড হবে -->
+                        </div>
+                        <div class="comment-input-container">
+                            <input id="comment-input-${imageId}" class="comment-input" type="text" placeholder="একটি মন্তব্য লিখুন..." onkeypress="if(event.key === 'Enter') submitComment('${imageId}')">
+                            <button class="comment-submit" onclick="submitComment('${imageId}')">পোস্ট</button>
+                        </div>
+                    </div>
                 </div>
             `;
         }
-
-        // ********** ৪. হোয়াটসঅ্যাপ রিডাইরেক্ট লজিক (নতুন) **********
-
-        function redirectToWhatsApp() {
-            const phoneNumber = '8801974643831'; // বাংলাদেশের কোড সহ
-            const message = 'হ্যালো! আমি আপনার অ্যাপ থেকে কিছু অর্ডার করতে চাই।';
-            const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
-            
-            window.open(whatsappUrl, '_blank');
-        }
-
+        
         // ********** ৫. অ্যাপ্লিকেশন শুরু করুন **********
         document.addEventListener('DOMContentLoaded', () => {
              toggleAuthMode();
